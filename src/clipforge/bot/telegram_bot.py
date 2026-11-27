@@ -8,7 +8,7 @@ import logging
 import re
 import shutil
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 from telegram import Update
 from telegram.error import BadRequest, TelegramError
@@ -149,7 +149,7 @@ class ClipForgeTelegramBot:
             )
             return
 
-        self._active_preset = cast(ColorPreset, requested)
+        self._active_preset = requested
         await update.effective_message.reply_text(
             f"✅ Preset de culori schimbat în `{self._active_preset}`.",
             parse_mode="Markdown",

@@ -35,7 +35,7 @@ def generate_default_logo(output_path: Path, lines: tuple[str, str] = ("MN", "LT
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    font = None
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont | None = None
     for candidate in ("arialbd.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf", "arial.ttf"):
         try:
             font = ImageFont.truetype(candidate, 96)

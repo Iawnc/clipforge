@@ -336,8 +336,9 @@ class FaceTracker:
 
         # Fallback: OpenCV built-in Haar frontal cascade
         if self._haar_cascade is None:
-            cascade_path = Path(cv2.data.haarcascades) / "haarcascade_frontalface_default.xml"
-            self._haar_cascade = cv2.CascadeClassifier(str(cascade_path))
+            cv2_mod: Any = cv2
+            cascade_path = Path(cv2_mod.data.haarcascades) / "haarcascade_frontalface_default.xml"
+            self._haar_cascade = cv2_mod.CascadeClassifier(str(cascade_path))
 
         gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
         rects = self._haar_cascade.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=(36, 36))

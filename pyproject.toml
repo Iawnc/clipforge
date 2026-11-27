@@ -64,6 +64,8 @@ mypy_path = "src"
 
 [[tool.mypy.overrides]]
 module = [
+    "ctranslate2",
+    "ctranslate2.*",
     "cv2",
     "cv2.*",
     "faster_whisper",
