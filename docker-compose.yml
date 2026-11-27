@@ -1,0 +1,19 @@
+services:
+  clipforge-bot:
+    build: .
+    container_name: clipforge-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./assets:/app/assets:ro
+      - ./output:/app/output
+      - ./models_cache:/app/models_cache
+    # Uncomment the deploy block below when running with NVIDIA Container Toolkit:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
