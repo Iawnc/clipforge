@@ -55,7 +55,7 @@ def format_clip_telegram_caption(clip: RenderedClip) -> str:
     lines = [
         copy_caption,
         "",
-        f"⏱ {start_lbl}–{end_lbl} ({clip.duration_sec:.0f}s) | ⭐ {cand.viral_score}/10 | 🎞 {clip.encoder_used}",
+        f"⏱ {start_lbl}-{end_lbl} ({clip.duration_sec:.0f}s) | ⭐ {cand.viral_score}/10 | 🎞 {clip.encoder_used}",
     ]
     if cand.hook_reason:
         lines.append(f"💡 {cand.hook_reason}")
@@ -231,7 +231,7 @@ class ClipForgeTelegramBot:
                     supports_streaming=True,
                     width=self._settings.output_width,
                     height=self._settings.output_height,
-                    duration=int(round(clip.duration_sec)),
+                    duration=round(clip.duration_sec),
                     filename=clip.output_path.name,
                 )
                 delivered_count += 1

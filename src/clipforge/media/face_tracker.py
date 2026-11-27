@@ -69,13 +69,13 @@ def compute_9x16_crop_box(
     if current_aspect >= target_aspect:
         # Landscape or 4:3 source -> full height, crop width
         crop_h = source_height - (source_height % 2)
-        crop_w = int(round(crop_h * target_aspect))
+        crop_w = round(crop_h * target_aspect)
         crop_w = min(source_width, crop_w - (crop_w % 2))
         crop_y = (source_height - crop_h) // 2
     else:
         # Already taller than 9:16 -> full width, crop height
         crop_w = source_width - (source_width % 2)
-        crop_h = int(round(crop_w / target_aspect))
+        crop_h = round(crop_w / target_aspect)
         crop_h = min(source_height, crop_h - (crop_h % 2))
         crop_y = (source_height - crop_h) // 2
     return max(2, crop_w), max(2, crop_h), max(0, crop_y)
@@ -166,10 +166,7 @@ def _rdp_indices(points: list[tuple[float, float]], epsilon: float) -> list[int]
     split_idx = 0
     for i in range(1, n - 1):
         ti, xi = points[i]
-        if dt <= 1e-6:
-            interp = x0
-        else:
-            interp = x0 + (x1 - x0) * ((ti - t0) / dt)
+        interp = x0 if dt <= 1e-6 else x0 + (x1 - x0) * ((ti - t0) / dt)
         err = abs(xi - interp)
         if err > max_err:
             max_err = err
@@ -292,8 +289,8 @@ class FaceTracker:
         orig_h, orig_w = frame_bgr.shape[:2]
         scale = min(1.0, 640.0 / max(orig_w, orig_h))
         if scale < 1.0:
-            small_w = max(64, int(round(orig_w * scale)))
-            small_h = max(64, int(round(orig_h * scale)))
+            small_w = max(64, round(orig_w * scale))
+            small_h = max(64, round(orig_h * scale))
             resized = cv2.resize(frame_bgr, (small_w, small_h), interpolation=cv2.INTER_AREA)
         else:
             small_w, small_h = orig_w, orig_h
@@ -414,9 +411,9 @@ class FaceTracker:
                     detected_faces_ratio=1.0,
                 )
 
-            step_frames = max(1, int(round(fps / self._sample_fps)))
-            start_frame = max(0, int(round(trim_start_sec * fps)))
-            end_frame = int(math.ceil((trim_start_sec + clip_duration) * fps))
+            step_frames = max(1, round(fps / self._sample_fps))
+            start_frame = max(0, round(trim_start_sec * fps))
+            end_frame = math.ceil((trim_start_sec + clip_duration) * fps)
 
             if start_frame > 0:
                 cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)

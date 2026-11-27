@@ -120,25 +120,25 @@ def render_ass_content(
 ) -> str:
     """Generate full Advanced SubStation Alpha (.ass) subtitle content."""
     if style == "bold_pop":
-        font_size = max(48, int(round(height * 0.038)))
+        font_size = max(48, round(height * 0.038))
         bold = -1
         outline = 3.2
         shadow = 2.5
         primary_color = "&H00FFFFFF"
         outline_color = "&H20000000"
         back_color = "&H80000000"
-        margin_v = int(round(height * 0.27))
+        margin_v = round(height * 0.27)
         anim_prefix = r"{\fscx92\fscy92\t(0,80,\fscx100\fscy100)}"
     else:
         # Minimal clean white lower-third matching @TheMonolitic screenshot
-        font_size = max(42, int(round(height * 0.031)))
+        font_size = max(42, round(height * 0.031))
         bold = 0
         outline = 1.2
         shadow = 2.2
         primary_color = "&H00F2F2F2"
         outline_color = "&H70000000"
         back_color = "&H88000000"
-        margin_v = int(round(height * 0.265))
+        margin_v = round(height * 0.265)
         anim_prefix = ""
 
     header = "\n".join(

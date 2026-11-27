@@ -212,7 +212,7 @@ class ClipForgePipeline:
         clip_label = f"{metadata.video_id}_clip_{index:02d}"
 
         await on_progress(
-            f"⬇️ [{index}/{total}] Descarc secțiunea video ({candidate.start_sec:.0f}s–{candidate.end_sec:.0f}s)..."
+            f"⬇️ [{index}/{total}] Descarc secțiunea video ({candidate.start_sec:.0f}s-{candidate.end_sec:.0f}s)..."
         )
         raw_video, trim_start, target_dur = await asyncio.to_thread(
             download_clip_section,

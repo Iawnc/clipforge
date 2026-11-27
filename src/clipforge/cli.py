@@ -16,7 +16,11 @@ from rich.table import Table
 from clipforge.bot.telegram_bot import ClipForgeTelegramBot
 from clipforge.config import Settings, load_settings
 from clipforge.logging_config import configure_logging
-from clipforge.media.renderer import COLOR_PRESET_FILTERS, check_ffmpeg_installed, detect_working_encoder
+from clipforge.media.renderer import (
+    COLOR_PRESET_FILTERS,
+    check_ffmpeg_installed,
+    detect_working_encoder,
+)
 from clipforge.media.transcriber import detect_cuda_available
 from clipforge.models import ColorPreset, RenderedClip
 from clipforge.pipeline.orchestrator import ClipForgePipeline

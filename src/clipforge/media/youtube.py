@@ -163,7 +163,7 @@ def fetch_youtube_transcript(
 
 def format_timestamp(seconds: float) -> str:
     """Format seconds as MM:SS (or HH:MM:SS when >= 1 hour)."""
-    total = max(0, int(round(seconds)))
+    total = max(0, round(seconds))
     hours, rem = divmod(total, 3600)
     minutes, secs = divmod(rem, 60)
     if hours > 0:

@@ -126,7 +126,7 @@ def build_filter_complex(
     current_label = "[vbase]"
 
     if has_logo and logo_opacity > 0.0:
-        logo_px = max(32, int(round(output_width * logo_scale_width)))
+        logo_px = max(32, round(output_width * logo_scale_width))
         overlay_xy = LOGO_OVERLAY_POSITIONS.get(logo_position, "(W-w)/2:(H-h)/2")
         graph_parts.append(
             f"[1:v]scale={logo_px}:-1:flags=lanczos,format=rgba,"
