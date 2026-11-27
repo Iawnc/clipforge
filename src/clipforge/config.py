@@ -43,8 +43,8 @@ class Settings(BaseSettings):
     color_preset: ColorPreset = Field(default="monolitic_warm")
     color_lut_path: Path | None = Field(default=None)
     logo_path: Path | None = Field(default=Path("assets/logo.png"))
-    logo_opacity: float = Field(default=0.35, ge=0.0, le=1.0)
-    logo_scale_width: float = Field(default=0.10, ge=0.03, le=0.5)
+    logo_opacity: float = Field(default=0.28, ge=0.0, le=1.0)
+    logo_scale_width: float = Field(default=0.085, ge=0.03, le=0.5)
     logo_position: LogoPosition = Field(default="center")
 
     # Burned-in subtitles
