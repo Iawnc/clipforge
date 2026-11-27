@@ -334,10 +334,15 @@ class FaceTracker:
                 return results
             return []
 
-        # Fallback: OpenCV built-in Haar frontal cascade
+        # Fallback: OpenCV 4.x built-in Haar frontal cascade (removed in OpenCV 5.x)
+        cv2_mod: Any = cv2
+        if not (hasattr(cv2_mod, "CascadeClassifier") and hasattr(cv2_mod, "data")):
+            return []
+
         if self._haar_cascade is None:
-            cv2_mod: Any = cv2
             cascade_path = Path(cv2_mod.data.haarcascades) / "haarcascade_frontalface_default.xml"
+            if not cascade_path.exists():
+                return []
             self._haar_cascade = cv2_mod.CascadeClassifier(str(cascade_path))
 
         gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
