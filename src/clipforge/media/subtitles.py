@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 
 from clipforge.models import SubtitleCue, SubtitleStyle, WordTimestamp
@@ -68,6 +69,8 @@ def build_subtitle_cues(
         if not bucket:
             return
         joined = " ".join(w.text.strip() for w in bucket if w.text.strip())
+        # Normalize Whisper split hyphen tokens (e.g. Romanian "nu -i" -> "nu-i")
+        joined = re.sub(r"\s+-\s*", "-", joined)
         # Keep expressive punctuation (? / !), strip trailing commas/periods for sleek look
         joined = joined.rstrip(",.;:")
         if strip_diacritics:

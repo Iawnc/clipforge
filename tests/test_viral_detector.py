@@ -121,3 +121,45 @@ async def test_viral_detector_calls_responses_parse() -> None:
     assert report.input_tokens == 2000
     assert report.output_tokens == 250
     assert report.estimated_cost_usd == pytest.approx(estimate_cost_usd("gpt-4.1-mini", 2000, 250))
+
+
+@pytest.mark.asyncio
+async def test_viral_detector_supports_openai_compatible_base_url() -> None:
+    fake_parsed = ViralMomentsResponse(
+        clips=[
+            ViralClipCandidate(
+                start_sec=30.0,
+                end_sec=65.0,
+                viral_score=8,
+                title="Lectie de credinta",
+                hashtags=["credinta", "ortodoxie"],
+            )
+        ]
+    )
+    fake_completion = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(parsed=fake_parsed))],
+        usage=SimpleNamespace(prompt_tokens=1500, completion_tokens=180),
+    )
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(parse=AsyncMock(return_value=fake_completion)))
+    )
+
+    detector = ViralMomentDetector(
+        api_key="test-key",
+        model="gemini-2.5-flash",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+        client=fake_client,  # type: ignore[arg-type]
+    )
+    metadata = VideoMetadata(
+        video_id="kI0yvlEwkV8",
+        url="https://www.youtube.com/watch?v=kI0yvlEwkV8",
+        title="Sfânta Agafia",
+        duration_sec=1972.0,
+        language="ro",
+    )
+    segments = [TranscriptSegment(start=30.0, duration=35.0, text="Test transcript")]
+
+    report = await detector.detect(metadata=metadata, segments=segments, max_clips=1)
+    assert len(report.clips) == 1
+    assert report.input_tokens == 1500
+    assert report.output_tokens == 180

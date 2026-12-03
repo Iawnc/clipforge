@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr = Field(default=SecretStr(""))
     telegram_allowed_user_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
 
-    # OpenAI viral clip detection
+    # OpenAI (or OpenAI-compatible: Gemini, Groq, OpenRouter, Ollama) viral clip detection
+    openai_base_url: str = Field(default="")
     openai_model: str = Field(default="gpt-4.1-mini")
     default_max_clips: int = Field(default=4, ge=1, le=15)
     clip_min_duration_sec: int = Field(default=25, ge=10, le=120)
@@ -101,9 +102,12 @@ class Settings(BaseSettings):
         return Path(str(value).strip())
 
     def require_openai_key(self) -> str:
-        """Return OpenAI API key or raise a clear configuration error."""
+        """Return OpenAI/compatible API key (or local dummy key for localhost Ollama)."""
         key = self.openai_api_key.get_secret_value().strip()
         if not key or key.startswith("sk-your-"):
+            base = self.openai_base_url.lower()
+            if "localhost" in base or "127.0.0.1" in base:
+                return "ollama"
             raise ValueError(
                 "OPENAI_API_KEY is missing or still a placeholder. Set a valid key in `.env`."
             )

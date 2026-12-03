@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -67,15 +68,34 @@ def canonical_youtube_url(video_id: str) -> str:
     return f"https://www.youtube.com/watch?v={video_id}"
 
 
+def _detect_yt_dlp_js_runtimes() -> dict[str, dict[str, str]]:
+    """Enable installed JavaScript runtimes (deno/node/bun) so yt-dlp solves YouTube EJS challenges."""
+    runtimes: dict[str, dict[str, str]] = {}
+    for name in ("deno", "node", "bun"):
+        if shutil.which(name):
+            runtimes[name] = {}
+    return runtimes
+
+
+def _base_ydl_opts() -> dict[str, Any]:
+    opts: dict[str, Any] = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+    }
+    js_runtimes = _detect_yt_dlp_js_runtimes()
+    if js_runtimes:
+        opts["js_runtimes"] = js_runtimes
+    return opts
+
+
 def fetch_video_metadata(url_or_id: str) -> VideoMetadata:
     """Fetch video metadata (title, channel, duration, language) via yt-dlp without downloading."""
     video_id = extract_video_id(url_or_id)
     url = canonical_youtube_url(video_id)
     ydl_opts: dict[str, Any] = {
-        "quiet": True,
-        "no_warnings": True,
+        **_base_ydl_opts(),
         "skip_download": True,
-        "noplaylist": True,
         "extract_flat": False,
     }
     try:
@@ -205,11 +225,9 @@ def download_audio_only(url_or_id: str, output_dir: Path) -> Path:
     out_template = str(output_dir / f"{video_id}_audio.%(ext)s")
 
     ydl_opts: dict[str, Any] = {
-        "format": "bestaudio[ext=m4a]/bestaudio/best",
+        **_base_ydl_opts(),
+        "format": "bestaudio[ext=m4a][protocol=https]/bestaudio[protocol=https]/bestaudio/best",
         "outtmpl": out_template,
-        "quiet": True,
-        "no_warnings": True,
-        "noplaylist": True,
         "overwrites": True,
     }
     try:
@@ -234,7 +252,7 @@ def download_clip_section(
     end_sec: float,
     output_dir: Path,
     clip_label: str,
-    padding_sec: float = 1.5,
+    padding_sec: float = 3.0,
 ) -> tuple[Path, float, float]:
     """Download only the requested time window from YouTube using yt-dlp section downloading.
 
@@ -251,20 +269,28 @@ def download_clip_section(
     target_duration = max(1.0, end_sec - start_sec)
 
     out_template = str(output_dir / f"{clip_label}.%(ext)s")
-    base_format = (
+    # For --download-sections, prefer HLS (m3u8) H.264 + AAC so FFmpeg jumps straight to the
+    # exact segment index (~2-5s) instead of scanning fragmented MP4 DASH moof atoms over HTTP.
+    section_format = (
+        "bestvideo[height<=1080][vcodec^=avc1][protocol^=m3u8]+bestaudio[protocol^=m3u8]/"
+        "bestvideo[height<=1080][protocol^=m3u8]+bestaudio[protocol^=m3u8]/"
+        "bestvideo[height<=1080][vcodec^=avc1]+bestaudio[ext=m4a]/"
+        "best[height<=1080]/best"
+    )
+    full_format = (
+        "bestvideo[height<=1080][vcodec^=avc1][protocol=https]+bestaudio[ext=m4a][protocol=https]/"
         "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/"
-        "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"
+        "best[height<=1080]/best"
     )
 
     section_opts: dict[str, Any] = {
-        "format": base_format,
+        **_base_ydl_opts(),
+        "format": section_format,
         "merge_output_format": "mp4",
         "outtmpl": out_template,
         "download_ranges": download_range_func(None, [(dl_start, dl_end)]),
-        "force_keyframes_at_cuts": True,
-        "quiet": True,
-        "no_warnings": True,
-        "noplaylist": True,
+        # Stream-copy slice directly (our GPU VideoRenderer handles exact frame-accurate trim)
+        "force_keyframes_at_cuts": False,
         "overwrites": True,
     }
 
@@ -288,12 +314,10 @@ def download_clip_section(
     cached_full = _resolve_downloaded_file(output_dir, full_label)
     if cached_full is None:
         full_opts: dict[str, Any] = {
-            "format": base_format,
+            **_base_ydl_opts(),
+            "format": full_format,
             "merge_output_format": "mp4",
             "outtmpl": str(output_dir / f"{full_label}.%(ext)s"),
-            "quiet": True,
-            "no_warnings": True,
-            "noplaylist": True,
             "overwrites": True,
         }
         try:

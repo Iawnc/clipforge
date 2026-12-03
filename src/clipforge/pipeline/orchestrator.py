@@ -77,6 +77,7 @@ class ClipForgePipeline:
             self._detector = ViralMomentDetector(
                 api_key=self._settings.require_openai_key(),
                 model=self._settings.openai_model,
+                base_url=self._settings.openai_base_url or None,
             )
         return self._detector
 

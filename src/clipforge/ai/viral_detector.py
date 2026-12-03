@@ -189,10 +189,48 @@ class ViralMomentDetector:
         self,
         api_key: str,
         model: str = "gpt-4.1-mini",
+        base_url: str | None = None,
         client: AsyncOpenAI | None = None,
     ) -> None:
         self._model = model
-        self._client = client or AsyncOpenAI(api_key=api_key)
+        self._base_url = base_url.strip() if base_url and base_url.strip() else None
+        self._client = client or AsyncOpenAI(api_key=api_key, base_url=self._base_url)
+
+    async def _call_llm(
+        self,
+        instructions: str,
+        user_prompt: str,
+    ) -> tuple[ViralMomentsResponse | None, int, int]:
+        if self._base_url is None:
+            response = await self._client.responses.parse(
+                model=self._model,
+                instructions=instructions,
+                input=user_prompt,
+                text_format=ViralMomentsResponse,
+                temperature=0.3,
+            )
+            usage = getattr(response, "usage", None)
+            in_tok = int(getattr(usage, "input_tokens", 0) or 0) if usage is not None else 0
+            out_tok = int(getattr(usage, "output_tokens", 0) or 0) if usage is not None else 0
+            return response.output_parsed, in_tok, out_tok
+
+        # OpenAI-compatible providers (Gemini free tier, Groq, OpenRouter, Ollama)
+        completion = await self._client.chat.completions.parse(
+            model=self._model,
+            messages=[
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": user_prompt},
+            ],
+            response_format=ViralMomentsResponse,
+            temperature=0.3,
+        )
+        parsed = completion.choices[0].message.parsed if completion.choices else None
+        comp_usage = getattr(completion, "usage", None)
+        in_tok = int(getattr(comp_usage, "prompt_tokens", 0) or 0) if comp_usage is not None else 0
+        out_tok = (
+            int(getattr(comp_usage, "completion_tokens", 0) or 0) if comp_usage is not None else 0
+        )
+        return parsed, in_tok, out_tok
 
     async def detect(
         self,
@@ -227,24 +265,14 @@ class ViralMomentDetector:
                 f"Transcript:\n{compact_text}"
             )
             try:
-                response = await self._client.responses.parse(
-                    model=self._model,
-                    instructions=instructions,
-                    input=user_prompt,
-                    text_format=ViralMomentsResponse,
-                    temperature=0.3,
-                )
+                parsed, in_tok, out_tok = await self._call_llm(instructions, user_prompt)
             except Exception as exc:
                 raise ViralDetectionError(f"OpenAI viral detection request failed: {exc}") from exc
 
-            parsed = response.output_parsed
             if parsed is not None:
                 all_candidates.extend(parsed.clips)
-
-            usage = getattr(response, "usage", None)
-            if usage is not None:
-                total_in += int(getattr(usage, "input_tokens", 0) or 0)
-                total_out += int(getattr(usage, "output_tokens", 0) or 0)
+            total_in += in_tok
+            total_out += out_tok
 
         video_duration = metadata.duration_sec or (segments[-1].end if segments else 0.0)
         final_clips = postprocess_candidates(

@@ -30,11 +30,12 @@ def test_build_subtitle_cues_splits_on_max_words_and_pauses() -> None:
         WordTimestamp(text="de", start=0.0, end=0.2),
         WordTimestamp(text="astea", start=0.21, end=0.5),
         WordTimestamp(text="care", start=0.52, end=0.8),
-        WordTimestamp(text="contează,", start=0.85, end=1.2),
+        WordTimestamp(text="nu", start=0.85, end=1.0),
+        WordTimestamp(text="-i", start=1.01, end=1.2),
         WordTimestamp(text="pauză!", start=2.0, end=2.5),
     ]
     cues = build_subtitle_cues(words, max_words=3, strip_diacritics=True)
-    assert [c.text for c in cues] == ["de astea care", "conteaza", "pauza!"]
+    assert [c.text for c in cues] == ["de astea care", "nu-i", "pauza!"]
     assert cues[0].end <= cues[1].start
 
 

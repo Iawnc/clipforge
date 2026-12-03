@@ -20,12 +20,12 @@ COLOR_PRESET_FILTERS: dict[ColorPreset, str] = {
     "monolitic_warm": (
         "eq=contrast=1.14:brightness=-0.04:saturation=0.92:gamma=0.94,"
         "colorbalance=rs=0.06:gs=0.01:bs=-0.07:rm=0.05:gm=0.01:bm=-0.05:rh=0.03:gh=0.00:bh=-0.03,"
-        "vignette=PI/5"
+        "vignette=PI/5:eval=init"
     ),
     "cinematic_cold": (
         "eq=contrast=1.12:brightness=-0.02:saturation=0.90,"
         "colorbalance=rs=-0.05:gs=0.01:bs=0.07:rh=0.03:bh=-0.02,"
-        "vignette=PI/5.5"
+        "vignette=PI/5.5:eval=init"
     ),
     "punchy": "eq=contrast=1.10:brightness=0.01:saturation=1.18,unsharp=5:5:0.5:5:5:0.0",
     "none": "",
