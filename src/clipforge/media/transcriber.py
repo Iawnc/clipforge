@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import logging
 import os
 import sys
@@ -53,14 +54,24 @@ def register_windows_cuda_dlls() -> list[Path]:
 
 
 def detect_cuda_available() -> bool:
-    """Safely probe whether CTranslate2 can run on a CUDA GPU."""
+    """Safely probe whether CTranslate2 and required CUDA 12 runtime DLLs are usable."""
     register_windows_cuda_dlls()
     try:
         import ctranslate2
 
-        return int(ctranslate2.get_cuda_device_count()) > 0
+        if int(ctranslate2.get_cuda_device_count()) <= 0:
+            return False
     except Exception:
         return False
+
+    if sys.platform == "win32":
+        # CTranslate2 loads cuBLAS 12 lazily at inference time; verify it is loadable upfront
+        try:
+            ctypes.WinDLL("cublas64_12.dll")
+        except OSError:
+            return False
+
+    return True
 
 
 class LocalTranscriber:
@@ -141,6 +152,19 @@ class LocalTranscriber:
                     ) from cpu_exc
             raise TranscriptionError(f"Failed to load Whisper model: {exc}") from exc
 
+    def _force_cpu_model(self) -> Any:
+        from faster_whisper import WhisperModel
+
+        download_root = str(self._cache_dir) if self._cache_dir is not None else None
+        self._model = WhisperModel(
+            self._model_name,
+            device="cpu",
+            compute_type="int8",
+            download_root=download_root,
+        )
+        self._active_device = "cpu"
+        return self._model
+
     def transcribe_words(
         self,
         media_path: Path,
@@ -152,29 +176,39 @@ class LocalTranscriber:
 
         model = self._get_model()
         lang_arg = language.strip().lower() if language and language.strip() else None
+        words: list[WordTimestamp] = []
+        detected_lang = lang_arg or "ro"
 
-        try:
-            segments_iter, info = model.transcribe(
-                str(media_path),
-                language=lang_arg,
-                beam_size=5,
-                word_timestamps=True,
-                vad_filter=True,
-                vad_parameters={"min_silence_duration_ms": 350},
-            )
-            words: list[WordTimestamp] = []
-            for seg in segments_iter:
-                seg_words = getattr(seg, "words", None) or []
-                for w in seg_words:
-                    text = str(getattr(w, "word", "")).strip()
-                    if not text:
-                        continue
-                    start = max(0.0, float(getattr(w, "start", 0.0)))
-                    end = max(start + 0.05, float(getattr(w, "end", start + 0.1)))
-                    words.append(WordTimestamp(text=text, start=start, end=end))
-            detected_lang = str(getattr(info, "language", lang_arg or "ro"))
-        except Exception as exc:
-            raise TranscriptionError(f"Word transcription failed on {media_path.name}: {exc}") from exc
+        for attempt in range(2):
+            try:
+                segments_iter, info = model.transcribe(
+                    str(media_path),
+                    language=lang_arg,
+                    beam_size=5,
+                    word_timestamps=True,
+                    vad_filter=True,
+                    vad_parameters={"min_silence_duration_ms": 350},
+                )
+                words = []
+                for seg in segments_iter:
+                    seg_words = getattr(seg, "words", None) or []
+                    for w in seg_words:
+                        text = str(getattr(w, "word", "")).strip()
+                        if not text:
+                            continue
+                        start = max(0.0, float(getattr(w, "start", 0.0)))
+                        end = max(start + 0.05, float(getattr(w, "end", start + 0.1)))
+                        words.append(WordTimestamp(text=text, start=start, end=end))
+                detected_lang = str(getattr(info, "language", lang_arg or "ro"))
+                break
+            except Exception as exc:
+                if attempt == 0 and self._active_device == "cuda":
+                    logger.warning("CUDA transcription error (%s); retrying on CPU int8.", exc)
+                    model = self._force_cpu_model()
+                    continue
+                raise TranscriptionError(
+                    f"Word transcription failed on {media_path.name}: {exc}"
+                ) from exc
 
         logger.info(
             "Transcribed %d word timestamps (%s) on %s",
@@ -195,29 +229,37 @@ class LocalTranscriber:
 
         model = self._get_model()
         lang_arg = language.strip().lower() if language and language.strip() else None
+        result: list[TranscriptSegment] = []
+        detected_lang = lang_arg or "ro"
 
-        try:
-            segments_iter, info = model.transcribe(
-                str(media_path),
-                language=lang_arg,
-                beam_size=5,
-                word_timestamps=False,
-                vad_filter=True,
-                vad_parameters={"min_silence_duration_ms": 400},
-            )
-            result: list[TranscriptSegment] = []
-            for seg in segments_iter:
-                text = str(getattr(seg, "text", "")).strip()
-                if not text:
-                    continue
-                start = max(0.0, float(getattr(seg, "start", 0.0)))
-                end = max(start + 0.1, float(getattr(seg, "end", start + 0.5)))
-                result.append(
-                    TranscriptSegment(start=start, duration=round(end - start, 3), text=text)
+        for attempt in range(2):
+            try:
+                segments_iter, info = model.transcribe(
+                    str(media_path),
+                    language=lang_arg,
+                    beam_size=5,
+                    word_timestamps=False,
+                    vad_filter=True,
+                    vad_parameters={"min_silence_duration_ms": 400},
                 )
-            detected_lang = str(getattr(info, "language", lang_arg or "ro"))
-        except Exception as exc:
-            raise TranscriptionError(f"Full audio transcription failed: {exc}") from exc
+                result = []
+                for seg in segments_iter:
+                    text = str(getattr(seg, "text", "")).strip()
+                    if not text:
+                        continue
+                    start = max(0.0, float(getattr(seg, "start", 0.0)))
+                    end = max(start + 0.1, float(getattr(seg, "end", start + 0.5)))
+                    result.append(
+                        TranscriptSegment(start=start, duration=round(end - start, 3), text=text)
+                    )
+                detected_lang = str(getattr(info, "language", lang_arg or "ro"))
+                break
+            except Exception as exc:
+                if attempt == 0 and self._active_device == "cuda":
+                    logger.warning("CUDA transcription error (%s); retrying on CPU int8.", exc)
+                    model = self._force_cpu_model()
+                    continue
+                raise TranscriptionError(f"Full audio transcription failed: {exc}") from exc
 
         if not result:
             raise TranscriptionError("Local Whisper produced no speech segments.")
